@@ -55,10 +55,22 @@ For each (case, run), both systems diagnose, then each output gets:
 | Rejection correct | Looks for `REJECT` near the start of the diagnosis | – |
 | Latency | Timer around the system only, excluding scoring | – |
 
-Systems are paired on `(image, run)`. The summary reports bootstrap intervals for
+Each row also stores the diagnosis, retrieved text, judge's claims, Critic feedback and model
+settings, so results can be rescored later. The 2026-09-20 run predates this.
+
+The file is saved after every pair. Systems are paired on `(image, run)`. The summary reports bootstrap intervals for
 continuous metrics and McNemar's test for binary ones.
 
+## Models: [client.py](../src/llm/client.py)
+
+`gemini-*` models use the Gemini API. `claude-*` models use the user's Claude subscription
+through [claude_code.py](../src/llm/claude_code.py). `--model` sets the Actor and Critic together
+and never the judge.
+
 ## Generated files (all gitignored)
+
+Runs on a model other than `gemini-3.6-flash` add `__<model>` to the pilot, benchmark and figure
+file names.
 
 | Path | Produced by |
 |---|---|

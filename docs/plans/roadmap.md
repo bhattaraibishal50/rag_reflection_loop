@@ -12,9 +12,8 @@ Priority order. Tick items in [PROGRESS.md](../../PROGRESS.md), not here.
 ## 2. Stronger evidence
 
 4. **Independent judge.** Rescore with a non-Gemini model. This needs a provider switch in
-   `src/llm/client.py` and `eval/metrics.py`, and saved diagnosis text (see item 5).
-5. **Save each diagnosis and its context.** The benchmark CSV stores scores only, so any
-   rescoring currently means paying to regenerate every diagnosis.
+   `eval/metrics.py`. The 2026-09-20 run did not save diagnosis text, so it cannot be rescored.
+5. **Second model.** Repeat the comparison on Claude Opus 5.6: [plan](second-model.md).
 6. **Harder cross-domain cases.** Both systems scored 100%, so RQ3 has no headroom.
 
 ## 3. Improving the system

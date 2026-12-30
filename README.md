@@ -127,12 +127,19 @@ Steps marked 💲 call the paid Gemini API.
 | 12. Demo 💲 | `python cli.py demo` | `make demo` / `make up` | |
 
 `ground_truth.csv` is already committed; `make curate` regenerates it from the pool. An
-interrupted benchmark resumes from `eval/results/benchmark_raw.csv`, so move that file aside
-before running with different models, prompts or settings.
+interrupted benchmark resumes when you run the same command again. Move its results file aside
+before running with different prompts or data.
+
+### Running on Claude Opus 5.6
+
+Add `--model claude-opus-5-6` to `check`, `diagnose`, `pilot`, `benchmark` or `plots` to run both
+systems through your Claude subscription. It needs [Claude Code](https://code.claude.com/docs)
+installed and signed in, so it does not work inside the Docker image. A Gemini key is still needed
+for search and scoring. See the [plan](docs/plans/second-model.md).
 
 ## Checks
 
-`make verify` compiles the code, runs the mocked smoke test, and checks the agent files and
+`make verify` compiles the code, runs the mocked tests, and checks the agent files and
 documentation links. It is free and needs no API key.
 
 ## Documents

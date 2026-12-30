@@ -9,6 +9,7 @@ protecting the experiment matters more than improving either system.
 - Starting any task: [PROGRESS.md](PROGRESS.md) for current state and next steps.
 - Changing `src/` or `eval/`: [docs/flow.md](docs/flow.md) for control flow and edge cases.
 - Running any paid command: [run-experiment](.agents/skills/run-experiment/SKILL.md).
+- Running on a Claude model: [docs/plans/second-model.md](docs/plans/second-model.md).
 - Editing the thesis: [docs/report/open-issues.md](docs/report/open-issues.md). Edit `thesis.md`,
   then run `make report` to rebuild `thesis.pdf`.
 - Comparing with the original plan: [docs/proposal/changes.md](docs/proposal/changes.md). The
@@ -21,7 +22,8 @@ protecting the experiment matters more than improving either system.
 `make verify`: it is free, needs no API key, and must pass.
 
 These call the paid Gemini API, so get the user's approval for each run: `ingest`,
-`retrieve`, `diagnose`, `pilot`, `make-validation-subset`, `benchmark`, and diagnoses in `demo`.
+`retrieve`, `diagnose`, `pilot`, `make-validation-subset`, `benchmark`, and diagnoses in `demo`. With `--model claude-*` they also use the
+user's Claude plan limits.
 
 ## Protecting the experiment
 
@@ -31,8 +33,9 @@ These call the paid Gemini API, so get the user's approval for each run: `ingest
   judge rubric, are sent verbatim, so even a wording fix changes the experiment. Edit them
   only when the task is to change the experiment.
 - **`data/ground_truth.csv` is generated.** Change `src/rag/curate_ground_truth.py` and rerun it.
-- **`benchmark` resumes from `eval/results/benchmark_raw.csv`.** After changing a model,
-  prompt or setting, move that file aside first, or old and new results get mixed.
+- **`benchmark` resumes from its results file.** Models get separate files, and changed model
+  settings are refused. Changed prompts, data or retrieval are not detected: move the file
+  aside first, or old and new results get mixed.
 - **Results are gitignored and costly to replace.** Back up `eval/results/` before any rerun.
 
 ## Reporting results

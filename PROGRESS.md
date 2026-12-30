@@ -16,13 +16,13 @@ provisional until the judge gate passes.
 - [x] Thesis written, wording corrected, references checked
 - [x] Proposal and thesis available as Markdown and PDF
 - [x] Agent instructions, docs and `make verify` set up
+- [x] Documentation pull request merged into `main`
 
 ### 1. Must do before submitting
 
 - [ ] **Find `benchmark_raw.csv`** from the 2026-09-20 run and back it up. A search of this
   Mac on 2026-12-30 did not find it; try the computer that ran it, Trash, cloud storage and
-  backups. If it is lost, the
-  options are a paid rerun or stating in the thesis that raw data is unavailable
+  backups. If it is lost, the options are a paid rerun or stating in the thesis that raw data is unavailable
 - [ ] **Validate the judge** ([plan](docs/plans/judge-validation.md))
   - [x] Images (100) and PDFs (11) in place; the PDFs give 152 chunks, as in thesis §4.2
   - [ ] Add the API key to `.env` and install the requirements
@@ -43,12 +43,19 @@ provisional until the judge gate passes.
 
 ### 2. Should do
 
-- [ ] Review and merge the documentation pull request
+- [ ] Review and merge the Opus support branch, `feat/opus-support`
 - [ ] Add result charts to Chapter 4 with `make plots` (needs `benchmark_raw.csv`)
-- [ ] Add the `gemini-3.6-flash` price to `eval/pilot.py`; `pilot` currently projects $0
+- [ ] Add the `gemini-3.6-flash` price to `eval/pilot.py`; the projected cost is unknown without it
 - [ ] Prepare the defense: slides and a tested demo
 
-### 3. Optional improvements
+### 3. Optional: second model ([plan](docs/plans/second-model.md))
+
+- [x] Opus 5.6 runs both systems through the Claude subscription; diagnosis text is saved
+- [ ] Pilot 8 cases to measure plan use (needs the Gemini key and index)
+- [ ] Decide: subscription, API key or future work
+- [ ] Run 100 cases and report them as a separate experiment
+
+### 4. Other optional improvements
 
 New experiments, such as an independent judge or better retrieval, are in the
 [roadmap](docs/plans/roadmap.md). The thesis can be submitted without them.
@@ -57,6 +64,8 @@ New experiments, such as an independent judge or better retrieval, are in the
 
 Newest first, one line per change of state.
 
+- **2026-12-30** Merged the documentation pull request into `main`.
+- **2026-12-30** Added Claude Opus 5.6 support, saved diagnosis text, and save-as-you-go benchmark runs. No benchmark run.
 - **2026-12-30** Restored the 100 test images and 11 PDFs for judge validation.
 - **2026-12-30** Replaced the milestones with a full checklist; searched this Mac for `benchmark_raw.csv` without success.
 - **2026-12-30** Checked the thesis references and corrected the list.
