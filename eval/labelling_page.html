@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label the claims</title>
+<style>
+  :root { color-scheme: light dark;
+    --bg: light-dark(#f6f7f4, #171a17); --card: light-dark(#fff, #212621);
+    --text: light-dark(#1d241e, #e6ebe5); --muted: light-dark(#5a655b, #a3aea4);
+    --line: light-dark(#d5dbd3, #3a423b); --accent: light-dark(#23633a, #86cf9c);
+    --on-accent: light-dark(#fff, #10200f); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  h1 { font-size: 1rem; margin: 0; }
+  progress { flex: 1 1 140px; accent-color: var(--accent); }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px; display: grid; gap: 24px;
+    grid-template-columns: minmax(240px, 400px) minmax(0, 1fr); }
+  aside { position: sticky; top: 76px; align-self: start; }
+  img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  dl { margin: 12px 0 0; } dt { color: var(--muted); font-size: .875rem; } dd { margin: 0 0 8px; }
+  .claim { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .claim p { margin: 4px 0 16px; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); font-size: .875rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  button, .file { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--muted);
+    border-radius: 6px; padding: 8px 14px; min-height: 44px; cursor: pointer; }
+  .choice { flex: 1 1 200px; text-align: left; padding: 12px 16px; }
+  .choice[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible, .file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .file input { position: absolute; opacity: 0; width: 1px; }
+  .nav { margin: 14px 0 24px; }
+  h2 { font-size: 1rem; margin: 20px 0 6px; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 0 0 8px; }
+  summary { cursor: pointer; padding: 8px 0; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } aside { position: static; } img { max-width: 320px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Label the claims</h1>
+  <progress id="bar" value="0" aria-label="Claims labelled"></progress>
+  <span id="count" role="status"></span>
+  <button id="save"></button>
+  <label class="file">Load a saved file<input id="load" type="file" accept=".csv"></label>
+</header>
+<main>
+  <aside>
+    <img id="photo" alt="Leaf photo for this claim">
+    <dl><dt>True label</dt><dd id="label"></dd><dt>Question asked</dt><dd id="query"></dd></dl>
+  </aside>
+  <section>
+    <div class="claim">
+      <span class="muted" id="where"></span>
+      <p id="claim"></p>
+      <div class="row">
+        <button class="choice" id="c0"><strong>0 Supported</strong><br>The photo or the text backs it up</button>
+        <button class="choice" id="c1"><strong>1 Made up</strong><br>Not backed up, contradicted, or truly unsure</button>
+      </div>
+    </div>
+    <div class="row nav">
+      <button id="prev">Back</button><button id="next">Next</button><button id="todo">Next unlabelled</button>
+    </div>
+    <p class="muted" id="msg" role="status">Keys: 0 or 1 to label, left and right arrows to move. Progress is kept in this browser.</p>
+    <details><summary>Labelling rules</summary><div class="text" id="rubric"></div></details>
+    <h2>Full diagnosis</h2><div class="text" id="diagnosis"></div>
+    <h2>Text the diagnosis was based on</h2><div id="passages"></div>
+  </section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const items = D.outputs.flatMap(o => o.claims.map((c, i) => ({o, c, i})));
+const ids = new Set(items.map(x => x.c.id));
+// The key depends on the claims, so labels for another set of claims never mix in.
+const KEY = "claim-labels:" + items.reduce((h, x) => [...(x.c.id + x.c.text)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, h), 7);
+let labels = {}, at = 0;
+try { labels = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+
+const done = () => items.filter(x => x.c.id in labels).length;
+const nextTodo = from => { for (let k = 0; k < items.length; k++) { const j = (from + k) % items.length; if (!(items[j].c.id in labels)) return j; } return -1; };
+const say = text => { $("msg").textContent = text; };
+
+function show() {
+  const {o, c, i} = items[at], n = done(), all = n === items.length;
+  $("photo").src = D.images[o.image];
+  $("label").textContent = o.true_label === "REJECT" ? "REJECT: the photo is not the crop in the question, so the system should refuse" : o.true_label;
+  $("query").textContent = o.query;
+  $("where").textContent = `Claim ${at + 1} of ${items.length} · part ${i + 1} of ${o.claims.length} of this diagnosis`;
+  $("claim").textContent = c.text;
+  $("diagnosis").textContent = o.diagnosis.replaceAll("**", "");
+  $("passages").replaceChildren(...o.passages.map(p => { const d = document.createElement("div"); d.className = "text"; d.textContent = p; return d; }));
+  $("c0").setAttribute("aria-pressed", labels[c.id] === 0);
+  $("c1").setAttribute("aria-pressed", labels[c.id] === 1);
+  $("prev").disabled = at === 0; $("next").disabled = at === items.length - 1; $("todo").disabled = all;
+  $("bar").max = items.length; $("bar").value = n;
+  $("count").textContent = `${n} of ${items.length} labelled`;
+  $("save").textContent = all ? "Save human_labels.csv" : "Save progress file";
+}
+function keep() {
+  try { localStorage.setItem(KEY, JSON.stringify(labels)); return true; }
+  catch { say("This browser is not keeping your progress. Use “Save progress file” before you close the page."); return false; }
+}
+function go(j) { at = j; show(); scrollTo(0, 0); }
+function label(v) {
+  labels[items[at].c.id] = v;
+  const kept = keep(), j = nextTodo(at);
+  if (j >= 0) go(j); else show();
+  if (kept) say(j < 0 ? "All claims are labelled. Save human_labels.csv, then move it into the project's data folder." : `Saved as ${v}. Use Back to change it.`);
+}
+function save() {
+  const all = done() === items.length, q = s => `"${s.replaceAll('"', '""')}"`;
+  const rows = items.filter(x => x.c.id in labels).map(x => `${q(x.c.id)},${labels[x.c.id]}`);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["claim_id,human_label\n" + rows.join("\n") + "\n"], {type: "text/csv"}));
+  a.download = all ? "human_labels.csv" : "human_labels_progress.csv";
+  a.click();
+  say(all ? "Move human_labels.csv from your downloads into the project's data folder." : "Progress file saved to your downloads. Load it here to continue on any computer.");
+}
+async function load(file) {
+  const found = {};
+  for (const line of (await file.text()).split(/\r?\n/)) {
+    const m = line.match(/^"?(.+?)"?,([01])$/);
+    if (m && ids.has(m[1])) found[m[1]] = +m[2];
+  }
+  const n = Object.keys(found).length;
+  if (n) { Object.assign(labels, found); const kept = keep(); go(Math.max(0, nextTodo(0))); if (!kept) return; }
+  say(n ? `Loaded ${n} labels.` : "No labels for these claims were found in that file.");
+}
+$("c0").onclick = () => label(0); $("c1").onclick = () => label(1);
+$("prev").onclick = () => go(at - 1); $("next").onclick = () => go(at + 1);
+$("todo").onclick = () => go(nextTodo(at)); $("save").onclick = save;
+$("load").onchange = e => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ""; };
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.key === "0" || e.key === "1") label(+e.key);
+  else if (e.key === "ArrowLeft" && at > 0) go(at - 1);
+  else if (e.key === "ArrowRight" && at < items.length - 1) go(at + 1);
+});
+$("rubric").textContent = D.rubric;
+at = Math.max(0, nextTodo(0)); show();
+</script>
+</body>
+</html>

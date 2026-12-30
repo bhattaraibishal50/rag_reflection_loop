@@ -8,7 +8,7 @@
 PY ?= python
 
 .PHONY: help fetch kb prepare curate ingest retrieve check diagnose pilot subset validate \
-	benchmark plots demo up build smoke test claude-test harness verify report
+	benchmark plots demo up build smoke test claude-test validation-test harness verify report
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -74,8 +74,12 @@ report:  ## Rebuild docs/report/thesis.pdf from thesis.md (needs Chrome + intern
 claude-test:  ## Test the Claude subscription support with a stand-in CLI (free)
 	$(PY) tests/test_claude_support.py
 
+validation-test:  ## Test the judge-validation labelling sheet and page (free)
+	$(PY) tests/test_validation_subset.py
+	$(PY) tests/test_labelling_page.py
+
 harness:  ## Check agent files and documentation links (stdlib only)
 	$(PY) tests/check_harness.py
 
-verify:  ## Run every free check in parallel: test + smoke + claude-test + harness
-	$(MAKE) -j4 test smoke claude-test harness
+verify:  ## Run every free check in parallel: test + smoke + claude-test + validation-test + harness
+	$(MAKE) -j5 test smoke claude-test validation-test harness

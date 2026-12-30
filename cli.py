@@ -13,6 +13,7 @@ Commands (in the order you'd normally run them):
     diagnose <image>         run one diagnosis (--system a|b)
     pilot [n]                COST GATE: small run; measures tokens/latency, projects full cost
     make-validation-subset   run a subset + judge labels for judge validation
+    labelling-page           build the offline page for labelling those claims by hand
     validate-judge           GATE: Cohen's kappa of the LLM judge vs humans (>= 0.6)
     benchmark                run all cases through A and B; print stats
     plots                    generate Chapter 4 figures from the results
@@ -82,6 +83,11 @@ def _cmd_pilot(args: argparse.Namespace) -> None:
 def _cmd_make_validation_subset(args: argparse.Namespace) -> None:
     from eval.make_validation_subset import make_subset
     make_subset(args.cases)
+
+
+def _cmd_labelling_page(args: argparse.Namespace) -> None:
+    from eval.make_labelling_page import build_page
+    build_page()
 
 
 def _cmd_validate_judge(args: argparse.Namespace) -> None:
@@ -161,6 +167,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("cases", nargs="?", type=int, default=13,
                     help="number of cases to sample (outputs = 2x this; default 13)")
     sp.set_defaults(func=_cmd_make_validation_subset)
+
+    sp = sub.add_parser("labelling-page", help="build the page for labelling claims by hand (free)")
+    sp.set_defaults(func=_cmd_labelling_page)
 
     sp = sub.add_parser("validate-judge", help="GATE: Cohen's kappa of judge vs humans")
     sp.set_defaults(func=_cmd_validate_judge)
