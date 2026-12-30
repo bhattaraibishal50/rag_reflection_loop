@@ -8,7 +8,8 @@ from config.config import cfg
 from src.llm.client import LLMClient, load_prompt
 from src.systems.reflection.state import ReflectionState
 
-# NOTE: for the final run, consider a DIFFERENT model family here to reduce self-bias.
+# The 2026-09-20 run used the same model as the Actor, so the Critic may share its blind
+# spots (thesis §5.4). A different model family here is future work.
 _critic = LLMClient(cfg.critic_model, temperature=cfg.critic_temperature)
 _prompt = load_prompt("critic_system.txt")
 

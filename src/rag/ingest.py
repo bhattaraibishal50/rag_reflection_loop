@@ -19,7 +19,7 @@ def _read_pdfs() -> list[tuple[str, str]]:
     docs = []
     pdfs = sorted(cfg.kb_dir.glob("*.pdf"))
     if not pdfs:
-        raise SystemExit(f"No PDFs in {cfg.kb_dir}. Add FAO/agronomy handbooks first.")
+        raise SystemExit(f"No PDFs in {cfg.kb_dir}. Run `python cli.py fetch-kb` first.")
     for pdf in pdfs:
         text = "\n".join((page.extract_text() or "") for page in PdfReader(str(pdf)).pages)
         docs.append((pdf.name, text))

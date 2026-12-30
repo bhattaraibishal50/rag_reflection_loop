@@ -26,7 +26,9 @@ class Config:
     # --- Models (swappable via env) ---
     actor_model: str = os.getenv("ACTOR_MODEL", "gemini-3.6-flash")
     critic_model: str = os.getenv("CRITIC_MODEL", "gemini-3.6-flash")
-    # Judge SHOULD differ from Actor/Critic family to reduce self-bias (see proposal 3.1).
+    # Known limitation: the judge defaults to the SAME model as Actor and Critic, so
+    # self-bias is possible (thesis §3.7, §5.4). JUDGE_MODEL can pick another Gemini
+    # model; a non-Gemini judge also needs changes in src/llm/client.py and eval/metrics.py.
     judge_model: str = os.getenv("JUDGE_MODEL", "gemini-3.6-flash")
     # gemini-embedding-001 is the Gemini Developer API (AI Studio key) embedding model.
     # (text-embedding-005 is a Vertex-only name; use it only if you switch to Vertex.)

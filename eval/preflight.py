@@ -31,7 +31,7 @@ def _check_kb() -> bool:
     if pdfs:
         print(f"{OK} Knowledge base: {len(pdfs)} PDF(s) in {cfg.kb_dir}.")
         return True
-    print(f"{FAIL} No PDFs in {cfg.kb_dir} — add FAO/agronomy handbooks before ingest.")
+    print(f"{FAIL} No PDFs in {cfg.kb_dir} — run `python cli.py fetch-kb` before ingest.")
     return False
 
 
@@ -85,7 +85,7 @@ def _check_images_and_ground_truth() -> bool:
         print(f"{WARN} {len(orphan_files)} image(s) on disk not in ground_truth.csv, e.g. "
               f"{orphan_files[:3]}")
     if len(gt) < 100:
-        print(f"{WARN} Only {len(gt)} cases — proposal targets 100.")
+        print(f"{WARN} Only {len(gt)} cases — the study design uses 100.")
     return ok
 
 

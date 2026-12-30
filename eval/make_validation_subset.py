@@ -1,4 +1,4 @@
-"""Generate the judge-validation subset (proposal §4.5).
+"""Generate the judge-validation subset (thesis §3.7).
 
 This is the piece that FEEDS judge_validation.py. It runs a stratified subset of cases
 through BOTH systems, has the LLM judge label each claim, and writes:
@@ -6,11 +6,11 @@ through BOTH systems, has the LLM judge label each claim, and writes:
   eval/results/judge_labels.csv          (claim_id, judge_label)   ← the judge's calls
   eval/results/human_labels_template.csv (claim_id, system, image, claim_text, human_label)
 
-Workflow (proposal §4.5):
+Workflow (thesis §3.7):
   1. python cli.py make-validation-subset      # this script — needs API key + built index
   2. 1-2 annotators fill the `human_label` column (1 = hallucinated, 0 = supported) per
      prompts/judge_rubric.md, then save the file as data/human_labels.csv
-  3. python cli.py validate-judge              # computes Cohen's / Fleiss' kappa
+  3. python cli.py validate-judge              # computes Cohen's kappa
 
 Run:  python cli.py make-validation-subset [n_cases]
 """

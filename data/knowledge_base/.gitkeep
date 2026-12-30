@@ -1,2 +1,2 @@
-# Drop FAO / agronomy / extension-service PDFs here.
-# They become the RAG corpus when you run: python -m src.ingest.ingest
+# Extension-service PDFs go here: python cli.py fetch-kb
+# They become the RAG corpus when you run: python cli.py ingest

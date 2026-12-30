@@ -1,4 +1,4 @@
-"""GATE (proposal §4.5): validate the LLM judge against human annotators BEFORE trusting it.
+"""GATE (thesis §3.7): validate the LLM judge against human annotators BEFORE trusting it.
 
 Workflow:
 1. `python cli.py make-validation-subset` runs a stratified subset through both systems,
@@ -7,7 +7,8 @@ Workflow:
      eval/results/human_labels_template.csv  (claim_id, system, image, claim_text, human_label)
 2. 1-2 annotators fill the `human_label` column (1=hallucinated, 0=supported) using
    prompts/judge_rubric.md, then save the file as data/human_labels.csv.
-3. This script computes Cohen's / Fleiss' kappa. Only proceed to the full benchmark if
+3. This script computes Cohen's kappa for ONE human label per claim (Fleiss' kappa
+   for 3+ raters is not implemented). Only proceed to the full benchmark if
    kappa >= 0.6 (Landis & Koch "substantial").
 
 Run:  python cli.py validate-judge

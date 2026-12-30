@@ -1,7 +1,8 @@
 """Dependent variables: Hallucination Rate, Faithfulness, latency, rejection accuracy.
 
 The hallucination judge scores claims using prompts/judge_rubric.md. The SAME judge
-function is validated against humans in judge_validation.py before being trusted here.
+function is what judge_validation.py checks against humans. That gate has not been passed
+yet (see PROGRESS.md), so hallucination rates are provisional.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import threading
 from config.config import cfg
 from src.llm.client import LLMClient
 
-# Judge SHOULD be a different model family than Actor/Critic (proposal §3.1).
+# By default this is the same model as Actor/Critic — a known limitation (thesis §3.7, §5.4).
 _judge = LLMClient(cfg.judge_model, temperature=0.0)
 
 _JUDGE_PROMPT = """You are a strict evaluator of crop-disease diagnoses.
@@ -51,8 +52,9 @@ def _get_faithfulness():
     """Build the RAGAS Faithfulness metric backed by the Gemini judge model.
 
     Faithfulness decomposes the answer into claims and checks each against the
-    retrieved context — it needs an LLM but no embeddings. We reuse cfg.judge_model
-    (a different family from Actor/Critic) to stay consistent with §3.1.
+    retrieved context — it needs an LLM but no embeddings. We reuse cfg.judge_model,
+    so it shares the judge's limitations (thesis §3.7). It never sees the image: a correct
+    visual observation that is absent from the retrieved text counts as unsupported.
     """
     global _faithfulness
     if _faithfulness is None:
