@@ -7,7 +7,8 @@
 
 PY ?= python
 
-.PHONY: help prepare ingest retrieve check diagnose validate benchmark demo up build test
+.PHONY: help fetch kb prepare curate ingest retrieve check diagnose pilot subset validate \
+	benchmark plots demo up build smoke test harness verify report
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -22,6 +23,9 @@ kb:  ## Download authoritative crop-disease PDFs into the knowledge base
 prepare:  ## Scaffold ground_truth.csv from a LOCAL folder:  make prepare DATASET=/path
 	$(PY) cli.py prepare-data $(DATASET) --per-class $(or $(PER_CLASS),20)
 
+curate:  ## Rebuild ground_truth.csv (100 cases) from the fetched pool
+	$(PY) -m src.rag.curate_ground_truth
+
 ingest:  ## Build the Chroma index from KB PDFs
 	$(PY) cli.py ingest
 
@@ -33,6 +37,9 @@ check:  ## GATE: verify key + KB + index + images are ready
 
 diagnose:  ## Diagnose one image:  make diagnose IMG=path.jpg SYS=b
 	$(PY) cli.py diagnose $(IMG) --system $(or $(SYS),b)
+
+pilot:  ## COST GATE: small paid run that projects full cost (CASES=8)
+	$(PY) cli.py pilot $(or $(CASES),8)
 
 subset:  ## Generate judge-validation subset + judge labels
 	$(PY) cli.py make-validation-subset $(or $(CASES),13)
@@ -59,4 +66,13 @@ smoke:  ## Run the end-to-end smoke test (mocked LLM, no API/index)
 	$(PY) tests/smoke_test.py
 
 test:  ## Byte-compile all Python (quick sanity check)
-	$(PY) -m compileall -q cli.py config src eval tests
+	$(PY) -m compileall -q cli.py config src eval tests docs
+
+report:  ## Rebuild docs/report/thesis.pdf from thesis.md (needs Chrome + internet)
+	$(PY) docs/build_report.py
+
+harness:  ## Check agent files and documentation links (stdlib only)
+	$(PY) tests/check_harness.py
+
+verify:  ## Run every free check in parallel: test + smoke + harness
+	$(MAKE) -j3 test smoke harness
