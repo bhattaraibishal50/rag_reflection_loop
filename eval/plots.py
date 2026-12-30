@@ -18,7 +18,7 @@ _COLORS = {"A_baseline": "#0072B2", "B_reflection": "#E69F00"}
 
 
 def _load() -> pd.DataFrame:
-    path = cfg.results_dir / "benchmark_raw.csv"
+    path = cfg.results_path("benchmark_raw.csv")
     if not path.exists():
         raise SystemExit(f"No results at {path}. Run `python cli.py benchmark` first.")
     return pd.read_csv(path)
@@ -59,7 +59,7 @@ def make_plots(df: pd.DataFrame | None = None) -> list:
     ax.set_title("RQ1: Hallucination rate & faithfulness by system")
     ax.legend()
     fig.tight_layout()
-    p = cfg.results_dir / "fig_rq1_metrics.png"
+    p = cfg.results_path("fig_rq1_metrics.png")
     fig.savefig(p, dpi=150); plt.close(fig); outputs.append(p)
 
     # --- RQ2: latency ---
@@ -70,7 +70,7 @@ def make_plots(df: pd.DataFrame | None = None) -> list:
     ax.set_ylabel("latency (s)")
     ax.set_title("RQ2: Inference latency by system")
     fig.tight_layout()
-    p = cfg.results_dir / "fig_rq2_latency.png"
+    p = cfg.results_path("fig_rq2_latency.png")
     fig.savefig(p, dpi=150); plt.close(fig); outputs.append(p)
 
     # --- RQ3: cross-domain rejection accuracy (only if such cases exist) ---
@@ -83,7 +83,7 @@ def make_plots(df: pd.DataFrame | None = None) -> list:
         ax.set_ylim(0, 1)
         ax.set_title("RQ3: Cross-domain rejection accuracy by system")
         fig.tight_layout()
-        p = cfg.results_dir / "fig_rq3_rejection.png"
+        p = cfg.results_path("fig_rq3_rejection.png")
         fig.savefig(p, dpi=150); plt.close(fig); outputs.append(p)
 
     print("Wrote figures:")

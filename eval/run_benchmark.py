@@ -2,12 +2,15 @@
 
 Each case is run cfg.runs_per_case times (non-determinism — concern #7); report mean ± std.
 Output: eval/results/benchmark_raw.csv and a printed summary with paired significance tests.
+Models other than the thesis one write to benchmark_raw__<model>.csv instead. The file is
+saved after every (case, run) pair, so an interrupted run resumes with the same command.
 
 Run:  python cli.py benchmark
 """
 from __future__ import annotations
 
 import concurrent.futures
+import json
 import threading
 import time
 
@@ -16,10 +19,40 @@ import pandas as pd
 
 from config.config import cfg
 from eval.metrics import faithfulness_score, hallucination_rate, rejection_correct
+from src.llm.claude_code import UsageLimitReached, is_claude
 from src.systems import baseline as system_a_baseline
 from src.systems.reflection import graph as system_b
 
 _print_lock = threading.Lock()
+
+
+def _settings() -> dict:
+    """What must stay the same within one results file. Saved with every row."""
+    return {"actor_model": cfg.actor_model, "critic_model": cfg.critic_model,
+            "judge_model": cfg.judge_model,
+            "claude_effort": cfg.claude_effort if is_claude(cfg.actor_model) else ""}
+
+
+def _check_same_settings(prev: pd.DataFrame, path) -> None:
+    """Refuse to add rows to a file made with other settings. Older files lack the columns."""
+    for name, value in _settings().items():
+        if name in prev:
+            other = set(prev[name].dropna().astype(str)) - {str(value), ""}
+            if other:
+                raise SystemExit(f"{path} was made with {name}={sorted(other)}, but now "
+                                 f"{name}={value!r}. Move the file aside or restore the setting.")
+
+
+def _save(rows: list[dict], path) -> pd.DataFrame:
+    """Write all rows in a stable order, replacing the file in one step."""
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df = df.sort_values(["image", "run", "system"]).reset_index(drop=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    df.to_csv(tmp, index=False)
+    tmp.replace(path)
+    return df
 
 
 def _default_query(row) -> str:
@@ -60,11 +93,18 @@ def _one_unit(case, run_i: int) -> list[dict]:
             "hallucination_rate": hr.get("hallucination_rate"),
             "faithfulness": faith,
             "rejection_correct": rejection_correct(res["diagnosis"], case["true_label"]),
+            # Text is kept so results can be rescored without generating them again.
+            "query": query,
+            "diagnosis": res["diagnosis"],
+            "context": res["context"],
+            "claims": json.dumps(hr.get("claims", [])),
+            "critic_feedback": json.dumps(res.get("critic_feedback", {})),
+            **_settings(),
         })
     return out
 
 
-def run(workers: int = 1) -> pd.DataFrame:
+def run(workers: int = 1, runs: int | None = None) -> pd.DataFrame:
     """Execute the benchmark, optionally running (case, run) units concurrently.
 
     `workers` only changes WALL TIME, never cost or results: billing is per token,
@@ -77,6 +117,7 @@ def run(workers: int = 1) -> pd.DataFrame:
     Rate limits are the real ceiling. The pilot recorded zero 429s, and
     `with_retry` backs off if they appear; raise workers only while 429s stay low.
     """
+    runs = runs or cfg.runs_per_case
     # Build the Chroma client ONCE, here, before any worker starts. Constructing
     # it concurrently races inside chromadb's shared-client registry.
     from src.rag.retriever import warm_retriever
@@ -90,10 +131,11 @@ def run(workers: int = 1) -> pd.DataFrame:
     # rows are carried forward and merged with the new ones.
     done_keys: set = set()
     prior_rows: list[dict] = []
-    out_csv = cfg.results_dir / "benchmark_raw.csv"
+    out_csv = cfg.results_path("benchmark_raw.csv")
     if out_csv.exists():
         prev = pd.read_csv(out_csv)
         if not prev.empty:
+            _check_same_settings(prev, out_csv)
             counts = prev.groupby(["image", "run"])["system"].nunique()
             done_keys = {k for k, v in counts.items() if v >= 2}
             keep = prev.set_index(["image", "run"]).index.isin(list(done_keys))
@@ -103,7 +145,7 @@ def run(workers: int = 1) -> pd.DataFrame:
 
     units = [(case, run_i)
              for _, case in gt.iterrows()
-             for run_i in range(cfg.runs_per_case)
+             for run_i in range(runs)
              if (case["image_filename"], run_i) not in done_keys]
 
     # --- PRIORITY ORDER -------------------------------------------------------
@@ -125,7 +167,7 @@ def run(workers: int = 1) -> pd.DataFrame:
             else ("non-tomato" if c["crop"] != "tomato" else "tomato-ambiguous")
             for c, _ in units)))
     total = len(units)
-    print(f"BENCHMARK: {len(gt)} cases x {cfg.runs_per_case} runs x 2 systems; "
+    print(f"BENCHMARK: {len(gt)} cases x {runs} runs x 2 systems; "
           f"{total} units remaining = {total * 2} diagnoses  (workers={workers})")
     if total == 0:
         print("Nothing to do — all units already complete.")
@@ -144,37 +186,47 @@ def run(workers: int = 1) -> pd.DataFrame:
         print(f"  [{done}/{total}] {result[0]['image'][:38]:38s} "
               f"elapsed={elapsed/60:5.1f}m eta={eta:5.1f}m", flush=True)
 
-    if workers <= 1:
-        for case, run_i in units:
-            _record(_one_unit(case, run_i))
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_one_unit, case, run_i): (case, run_i)
-                       for case, run_i in units}
-            for fut in concurrent.futures.as_completed(futures):
-                case, run_i = futures[fut]
-                try:
-                    result = fut.result()
-                except Exception as e:  # noqa: BLE001 — one unit must not kill the run
-                    with _print_lock:
-                        print(f"  [UNIT FAILED {case['image_filename']} run={run_i}: "
-                              f"{type(e).__name__}: {e}]", flush=True)
-                    continue
-                with _print_lock:
-                    _record(result)
+    # Set inside the worker: cancelling from the main thread is too late to stop a worker
+    # from starting the next pair and spending more of the plan.
+    stopped = threading.Event()
 
-    df = pd.DataFrame(rows)
-    # Deterministic order regardless of completion order, so the CSV is stable.
-    if not df.empty:
-        df = df.sort_values(["image", "run", "system"]).reset_index(drop=True)
-    cfg.results_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(cfg.results_dir / "benchmark_raw.csv", index=False)
+    def _unit_unless_stopped(case, run_i: int) -> list[dict] | None:
+        if stopped.is_set():
+            return None
+        try:
+            return _one_unit(case, run_i)
+        except UsageLimitReached:
+            stopped.set()
+            raise
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {pool.submit(_unit_unless_stopped, case, run_i): (case, run_i) for case, run_i in units}
+        for fut in concurrent.futures.as_completed(futures):
+            case, run_i = futures[fut]
+            try:
+                result = fut.result()
+            except UsageLimitReached as e:
+                print(f"\nSTOPPED: {e}\nFinished work is saved. Run the same command again "
+                      "after the limit resets.", flush=True)
+                continue
+            except Exception as e:  # noqa: BLE001 — one unit must not kill the run
+                with _print_lock:
+                    print(f"  [UNIT FAILED {case['image_filename']} run={run_i}: "
+                          f"{type(e).__name__}: {e}]", flush=True)
+                continue
+            if result is None:
+                continue
+            with _print_lock:
+                _record(result)
+                _save(rows, out_csv)
+
+    df = _save(rows, out_csv)
     try:
         from src.llm.embeddings import cache_stats
         print("embedding cache:", cache_stats())
     except Exception:
         pass
-    print(f"\nWrote {cfg.results_dir / 'benchmark_raw.csv'} "
+    print(f"\nWrote {out_csv} "
           f"({len(df)} rows, {time.perf_counter() - t0:.0f}s)")
     return df
 
@@ -236,7 +288,13 @@ def _paired_diff(df: pd.DataFrame, metric: str) -> None:
     print(f"  {metric}: mean(B−A)={diffs.mean():+.4f}  95% CI [{lo:+.4f}, {hi:+.4f}]{sig}")
 
 
-def summarize(df: pd.DataFrame) -> None:
+def summarize(df: pd.DataFrame, runs: int | None = None) -> None:
+    expected = 2 * (runs or cfg.runs_per_case) * len(pd.read_csv(cfg.ground_truth_csv, comment="#"))
+    if len(df) < expected:
+        print(f"\n*** PARTIAL: {len(df)} of {expected} diagnoses. Cases run in a fixed order, so "
+              "do not interpret these numbers until the run is complete. ***")
+    if df.empty:
+        return
     print("\n=== Summary by system (mean over runs) ===")
     print(df.groupby("system")[
         ["hallucination_rate", "faithfulness", "latency_s", "iterations"]

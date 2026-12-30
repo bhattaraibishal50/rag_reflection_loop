@@ -1,8 +1,9 @@
 """Thin, swappable wrapper around Gemini via LangChain.
 
-Actor, Critic and Judge calls all go through LangChain's ChatGoogleGenerativeAI here.
-Changing the Gemini model is a config change. Changing provider means editing this file
-plus eval/metrics.py (RAGAS builds its own evaluator) and src/llm/embeddings.py.
+Gemini calls go through LangChain's ChatGoogleGenerativeAI; claude-* models go through the
+user's Claude subscription (src/llm/claude_code.py).
+Changing the Actor or Critic model is a config change. A non-Gemini Judge also needs
+changes in eval/metrics.py (RAGAS builds its own evaluator).
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from pathlib import Path
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from config.config import cfg
+from src.llm import claude_code
 
 # Substrings that mark a transient / rate-limit error worth retrying.
 _RETRYABLE = ("429", "rate", "quota", "resource_exhausted", "unavailable",
@@ -22,6 +24,8 @@ _RETRYABLE = ("429", "rate", "quota", "resource_exhausted", "unavailable",
 
 
 def _is_retryable(exc: Exception) -> bool:
+    if isinstance(exc, claude_code.UsageLimitReached):
+        return False
     return any(tok in str(exc).lower() for tok in _RETRYABLE)
 
 
@@ -45,8 +49,8 @@ def reset_usage() -> None:
         RETRIES.update({"retryable_errors": 0, "rate_limit_429": 0})
 
 
-def _record_usage(model: str, message) -> None:
-    um = getattr(message, "usage_metadata", None) or {}
+def _record_usage(model: str, um: dict | None) -> None:
+    um = um or {}
     with _usage_lock:
         slot = USAGE.setdefault(model, {"calls": 0, "input_tokens": 0,
                                         "output_tokens": 0, "total_tokens": 0})
@@ -107,6 +111,13 @@ class LLMClient:
 
         Wrapped in exponential backoff so a long benchmark survives rate limits.
         """
+        if claude_code.is_claude(self.model):
+            def _claude():
+                text, usage = claude_code.generate(self.model, system_prompt, user_text, image_path)
+                _record_usage(self.model, usage)
+                return text
+            return with_retry(_claude)
+
         llm = self._ensure_llm()
 
         content: list = [{"type": "text", "text": user_text}]
@@ -119,7 +130,7 @@ class LLMClient:
 
         def _call():
             message = llm.invoke(messages)
-            _record_usage(self.model, message)
+            _record_usage(self.model, getattr(message, "usage_metadata", None))
             result = message.content
             # Gemini normally returns a string; coerce block-lists defensively.
             if isinstance(result, list):

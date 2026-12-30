@@ -22,14 +22,13 @@ import pandas as pd
 
 from config.config import cfg
 from eval.metrics import faithfulness_score, hallucination_rate, rejection_correct
-from src.llm import client as llm_client
+from src.llm import claude_code, client as llm_client
 from src.systems import baseline as system_a
 from src.systems.reflection import graph as system_b
 
 # Published Gemini Developer API paid-tier rates, USD per 1M tokens.
 # Recorded 2026-09-20 — VERIFY before quoting in the thesis, pricing changes.
-# WARNING: the current default, gemini-3.6-flash, has no entry here. _cost() skips
-# unpriced models, so its projected cost prints as $0. Add its rate before relying on it.
+# A model with no entry here (gemini-3.6-flash, claude-*) makes the projected cost unknown.
 # gemini-2.5-pro input is tiered: $1.25 <=200k prompt, $2.50 above.
 _PRICES = {
     "gemini-2.5-pro":   {"in": 1.25, "out": 10.00},
@@ -68,28 +67,45 @@ def _query_for(row) -> str:
     return f"What disease affects this {row['crop']}?"
 
 
-def _cost(usage: dict) -> float:
+def _cost(usage: dict) -> float | None:
+    """USD for the tokens used, or None if any model has no recorded price."""
     total = 0.0
     for model, u in usage.items():
         p = _PRICES.get(model)
         if not p:
-            continue
+            return None
         total += u["input_tokens"] / 1e6 * p["in"] + u["output_tokens"] / 1e6 * p["out"]
     return total
 
 
-def run_pilot(n_cases: int = 8) -> dict:
+def _plan_projection(before: dict, after: dict, scale: float) -> dict:
+    """Share of each Claude plan window used by the pilot, and by a full run at that rate.
+
+    1.0 is one whole window. Anything else using the plan at the time is counted too.
+    None means the window reset during the pilot, so the share cannot be measured.
+    """
+    out = {}
+    for window, end in after.items():
+        used = end - before.get(window, end)
+        out[window] = None if used < 0 else {"pilot": round(used, 4),
+                                             "full_run": round(used * scale, 2)}
+    return out
+
+
+def run_pilot(n_cases: int = 8, runs: int | None = None) -> dict:
+    runs = runs or cfg.runs_per_case
     gt = pd.read_csv(cfg.ground_truth_csv, comment="#")
     subset = _pilot_cases(gt, n_cases)
     llm_client.reset_usage()
 
     print(f"PILOT: {len(subset)} cases x 2 systems x 1 run = {len(subset)*2} diagnoses")
-    print(f"  (full run will be 100 x 2 x {cfg.runs_per_case} = {100*2*cfg.runs_per_case})\n")
+    print(f"  (full run will be 100 x 2 x {runs} = {100*2*runs})\n")
     for _, c in subset.iterrows():
         print(f"  - {c['image_filename']:44s} {c['case_type']:12s} {c['true_label']}")
     print()
 
     rows = []
+    plan_before: dict = {}
     t_start = time.perf_counter()
     for i, (_, case) in enumerate(subset.iterrows(), 1):
         image = str(cfg.images_dir / case["image_filename"])
@@ -98,6 +114,7 @@ def run_pilot(n_cases: int = 8) -> dict:
             t0 = time.perf_counter()
             res = system.diagnose(image, query)
             t_diag = time.perf_counter() - t0
+            plan_before = plan_before or claude_code.plan_usage()
 
             t1 = time.perf_counter()
             hr = hallucination_rate(res["diagnosis"], res["context"],
@@ -124,7 +141,9 @@ def run_pilot(n_cases: int = 8) -> dict:
                 "n_claims": len(hr.get("claims", [])),
                 "rejection_correct": rejection_correct(res["diagnosis"], case["true_label"]),
                 "faithfulness": faith, "faithfulness_error": faith_err,
-                "diagnosis_head": str(res["diagnosis"])[:120].replace("\n", " "),
+                "diagnosis": res["diagnosis"], "context": res["context"],
+                "claims": json.dumps(hr.get("claims", [])),
+                "critic_feedback": json.dumps(res.get("critic_feedback", {})),
             })
             print(f"  [{i}/{len(subset)}] {sys_name} {case['image_filename'][:34]:34s} "
                   f"iter={res['iterations']} diag={t_diag:5.1f}s judge={t_judge:4.1f}s "
@@ -133,11 +152,12 @@ def run_pilot(n_cases: int = 8) -> dict:
 
     df = pd.DataFrame(rows)
     cfg.results_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(cfg.results_dir / "pilot_raw.csv", index=False)
+    raw_path, cost_path = cfg.results_path("pilot_raw.csv"), cfg.results_path("pilot_cost.json")
+    df.to_csv(raw_path, index=False)
 
     usage = {m: dict(u) for m, u in llm_client.USAGE.items()}
     pilot_outputs = len(df)
-    full_outputs = 100 * 2 * cfg.runs_per_case
+    full_outputs = 100 * 2 * runs
     scale = full_outputs / pilot_outputs
 
     pilot_cost = _cost(usage)
@@ -148,18 +168,21 @@ def run_pilot(n_cases: int = 8) -> dict:
         "pilot_wall_s": round(wall, 1),
         "projected_full_run_wall_s": round(wall * scale, 1),
         "projected_full_run_wall_h": round(wall * scale / 3600, 2),
-        "pilot_cost_usd": round(pilot_cost, 4),
-        "projected_full_run_cost_usd": round(pilot_cost * scale, 2),
+        "pilot_cost_usd": None if pilot_cost is None else round(pilot_cost, 4),
+        "projected_full_run_cost_usd": None if pilot_cost is None else round(pilot_cost * scale, 2),
+        "claude_plan_share": _plan_projection(
+            plan_before, claude_code.plan_usage(), full_outputs / max(1, pilot_outputs - 1)),
         "note": "RAGAS faithfulness uses its own ChatGoogleGenerativeAI instance, so its "
                 "tokens are NOT in `usage` and NOT in the cost figures; its wall time IS "
-                "measured in faithfulness_s. Treat cost as a lower bound.",
+                "measured in faithfulness_s. Treat cost as a lower bound; None means a model "
+                "has no price in _PRICES.",
     }
     report = {"usage_by_model": usage, "retries": dict(llm_client.RETRIES),
               "latency_by_system": df.groupby("system")[
                   ["diagnose_s", "judge_s", "faithfulness_s", "total_s"]
               ].mean().round(2).to_dict(), "projection": projection,
               "prices_usd_per_1m_tokens": _PRICES, "prices_recorded": "2026-09-20"}
-    (cfg.results_dir / "pilot_cost.json").write_text(json.dumps(report, indent=2))
+    cost_path.write_text(json.dumps(report, indent=2))
 
     print("\n=== TOKENS (Actor/Critic/Judge via LLMClient; RAGAS not counted) ===")
     for m, u in sorted(usage.items()):
@@ -181,7 +204,7 @@ def run_pilot(n_cases: int = 8) -> dict:
     print("\n=== PROJECTION TO FULL RUN ===")
     for k, v in projection.items():
         print(f"  {k}: {v}")
-    print(f"\nWrote {cfg.results_dir/'pilot_raw.csv'} and {cfg.results_dir/'pilot_cost.json'}")
+    print(f"\nWrote {raw_path} and {cost_path}")
     return report
 
 
