@@ -2,8 +2,7 @@
   MASTER'S REPORT — working draft.
   RESULTS (Chapter 4) ARE MEASURED as of 2026-09-20 (600 diagnoses, 0 failures).
   Only the judge-validation gate (4.3) remains [TBD] pending human annotation.
-  is NOT yet measured. Populate only from eval/results/benchmark_raw.csv after the
-  real benchmark run. Do not present placeholders as findings.
+  Issues to resolve before submission: docs/report/open-issues.md
 -->
 
 # Evaluating Multi-Agent Reflection Loops for Reducing Hallucinations in Multimodal Agricultural Diagnostics
@@ -41,7 +40,7 @@ Finally, I thank my family and friends for their unwavering support and encourag
 
 The integration of Multimodal Large Language Models (MLLMs) with Retrieval-Augmented Generation (RAG) offers a promising approach to digital agricultural diagnostics. However, such systems frequently suffer from *modality-misalignment hallucinations*, in which the model prioritises its internal parametric memory or retrieved text over conflicting visual evidence in a user-supplied image. In the high-stakes domain of crop pathology, such errors lead to incorrect treatment recommendations and avoidable yield loss.
 
-This research investigates whether an autonomous multi-agent reflection loop reduces hallucinations relative to a standard single-pass pipeline. Two diagnostic systems are benchmarked on the same data: (A) a single-pass RAG baseline, and (B) a stateful Actor–Critic reflection loop implemented in LangGraph, in which a dedicated Critic agent cross-references the image against the retrieved agronomic text before a diagnosis is finalised. The evaluation uses 100 adversarial cases drawn from the PlantVillage repository — targeting diseases of high visual similarity but divergent treatment — together with a 20% subset of cross-domain queries testing contextual rejection. Performance is measured by Hallucination Rate, Faithfulness Score, inference latency, and rejection accuracy, using an LLM-as-judge that is itself validated against human annotators (Cohen's κ ≥ 0.60) before use.
+This research investigates whether an autonomous multi-agent reflection loop reduces hallucinations relative to a standard single-pass pipeline. Two diagnostic systems are benchmarked on the same data: (A) a single-pass RAG baseline, and (B) a stateful Actor–Critic reflection loop implemented in LangGraph, in which a dedicated Critic agent cross-references the image against the retrieved agronomic text before a diagnosis is finalised. The evaluation uses 100 adversarial cases drawn from the PlantVillage repository — targeting diseases of high visual similarity but divergent treatment — including a 20% subset of cross-domain queries testing contextual rejection. Performance is measured by Hallucination Rate, Faithfulness Score, inference latency, and rejection accuracy, using an LLM-as-judge. Validation of that judge against human annotators (target: Cohen's κ ≥ 0.60) is still pending, so the hallucination results are provisional.
 
 > **Note on results.** The experimental run completed on 2026-09-20: 100 cases x 3 runs x 2 systems = 600 diagnoses, 0 unit failures. Chapter 4 reports measured values. The single exception is the judge-validation gate (4.3), which awaits human annotation; until it passes, all hallucination figures are provisional.
 
@@ -73,7 +72,7 @@ This research investigates whether an autonomous multi-agent reflection loop red
 - **Chapter 1. Introduction** — 1.1 Background · 1.2 Motivation · 1.3 Statement of the Problem · 1.4 Objectives · 1.5 Significance · 1.6 Theoretical Framework · 1.7 Limitations
 - **Chapter 2. Literature Review** — 2.1 Overview · 2.2 Computer Vision in Plant Pathology · 2.3 RAG and the Hallucination Problem · 2.4 Agentic AI and Multi-Agent Orchestration · 2.5 Reflection Loops and Self-Correction · 2.6 Benchmark Datasets · 2.7 Research Gap
 - **Chapter 3. Methodology** — 3.1 Research Design · 3.2 Datasets · 3.3 Knowledge Base and Ingestion · 3.4 System A · 3.5 System B · 3.6 Evaluation Framework · 3.7 Judge Validation · 3.8 Implementation
-- **Chapter 4. Results and Analysis** *(placeholders — pending run)* — 4.1 Dataset Summary · 4.2 Experimental Setup · 4.3 Judge-Validation Results · 4.4 Main Results (RQ1) · 4.5 Latency (RQ2) · 4.6 Cross-Domain Rejection (RQ3) · 4.7 Analysis
+- **Chapter 4. Results and Analysis** *(measured; §4.3 pending annotation)* — 4.1 Dataset Summary · 4.2 Experimental Setup · 4.3 Judge-Validation Results · 4.4 Main Results (RQ1) · 4.5 Latency (RQ2) · 4.6 Cross-Domain Rejection (RQ3) · 4.7 Analysis
 - **Chapter 5. Discussion and Conclusion** — 5.1 Summary · 5.2 Objectives Revisited · 5.3 Implications · 5.4 Threats to Validity · 5.5 Future Work
 
 ---
@@ -172,7 +171,7 @@ flowchart TD
 
 ## 2.6 Benchmark Datasets in Agricultural AI
 
-PlantVillage (Hughes & Salathé, 2015) is widely used but criticised for its lack of real-world complexity. Newer multimodal resources evaluate richer behaviour: the CDDM dataset (Liu et al., 2024) provides ~137,000 images and ~1 million QA pairs for fine-grained diagnosis, and MIRAGE (Dongre et al., 2025) benchmarks expert consultative reasoning over 35,000+ real user–expert interactions. AgMMU (2025; arXiv:2504.10568) similarly targets comprehensive agricultural multimodal understanding. This study uses PlantVillage for its image cases, citing CDDM and MIRAGE as related multimodal benchmarks rather than as its evaluation source.
+PlantVillage (Hughes & Salathé, 2015) is widely used but criticised for its lack of real-world complexity. Newer multimodal resources evaluate richer behaviour: the CDDM dataset (Liu et al., 2024) provides ~137,000 images and ~1 million QA pairs for fine-grained diagnosis, and MIRAGE (Dongre et al., 2025) benchmarks expert consultative reasoning over 35,000+ real user–expert interactions. AgMMU (Gauba et al., 2025) similarly targets comprehensive agricultural multimodal understanding. This study uses PlantVillage for its image cases, citing CDDM and MIRAGE as related multimodal benchmarks rather than as its evaluation source.
 
 ## 2.7 Research Gap
 
@@ -197,6 +196,18 @@ The study uses a controlled comparative design contrasting **System A** (single-
 
 > **Deviation from the proposal.** The proposal specified FAO diagnostic handbooks. The corpus actually ingested is US extension-service material, selected because it provides the fine-grained differential-diagnosis detail (Early Blight vs. Septoria vs. Late Blight) that the adversarial case set turns on, and because each document is retrievable at a stable public URL. The substitution narrows geographic generality, which is recorded as a threat to validity (§5.4).
 
+> **Other changes from the proposal.** The following also differ from what was proposed. Each applies to both systems, so none affects the comparison between them.
+>
+> | Component | Proposed | Used in this study |
+> |---|---|---|
+> | Actor model | Gemini 1.5 Pro | Gemini 3.6 Flash |
+> | Vector store | Vertex AI Search | Local Chroma index (§3.3) |
+> | Embedding model | Text-Embedding-004 | `gemini-embedding-001` |
+> | Retrieval | A search tool called by the Actor | An automatic retrieval step before each diagnosis |
+> | Test images | PlantVillage with MIRAGE or the Tomato Leaf Dataset | PlantVillage only |
+>
+> Repeated runs per case, the iteration cap, rejection accuracy as a separate measure, significance testing, and judge validation were added after the proposal.
+
 ## 3.3 Knowledge Base and Ingestion
 
 PDFs are extracted with `pypdf` and split with a recursive character splitter at **chunk size 1000 characters, overlap 150** (`config/config.py`). Chunks and queries are embedded with **`gemini-embedding-001`**, using task-type asymmetry (`RETRIEVAL_DOCUMENT` for the corpus, `RETRIEVAL_QUERY` for searches). Vectors are stored in a **local Chroma index** (top-k = 5), chosen for reproducible, offline re-evaluation. The Actor is instructed to tie every claim to a retrieved passage or the visual evidence, and to state when no supporting passage exists (*grounded generation*).
@@ -205,11 +216,11 @@ PDFs are extracted with `pypdf` and split with a recursive character splitter at
 
 ## 3.4 System A — Single-Pass Baseline
 
-`retrieve → diagnose` in a single model call, with no self-check (Figure 1). Implemented in `src/system_a_baseline.py`.
+`retrieve → diagnose` in a single model call, with no self-check (Figure 1). Implemented in `src/systems/baseline.py`.
 
 ## 3.5 System B — Actor–Critic Reflection Loop
 
-Implemented as a stateful graph in **LangGraph** (Figure 2), `src/system_b_reflection/`:
+Implemented as a stateful graph in **LangGraph** (Figure 2), `src/systems/reflection/`:
 
 - **Actor (Diagnostician).** Google **Gemini 3.6 Flash**, role "plant pathologist", temperature **0.2** for reproducibility. Retrieves context and produces a diagnosis grounded in image + text.
 - **Critic (Reflector).** **Gemini 3.6 Flash**, temperature **0.7** (higher → divergent, skeptical checking). Receives the image and the Actor's draft, and returns strict JSON: `has_discrepancy`, `contradictions`, `missing_symptoms`, and an optional `refined_query`.
@@ -217,21 +228,21 @@ Implemented as a stateful graph in **LangGraph** (Figure 2), `src/system_b_refle
 
 ## 3.6 Evaluation Framework
 
-- **Hallucination Rate (HR):** fraction of generated claims unsupported by the image or the retrieved KB, scored by an LLM judge at the claim level per `prompts/judge_rubric.md`.
-- **Faithfulness Score (FS):** RAGAS faithfulness (Es et al., 2023) — fraction of the answer's claims entailed by the retrieved context.
+- **Hallucination Rate (HR):** fraction of generated claims unsupported by the image or the retrieved KB, scored by an LLM judge per `prompts/judge_rubric.md`. The judge labels each claim and also states the overall rate; the analysis uses the stated rate and does not recompute it from the claim labels. Judge replies that cannot be parsed have no rate: they are left out of the mean, but count as containing a hallucination in McNemar's test.
+- **Faithfulness Score (FS):** RAGAS faithfulness (Es et al., 2023) — fraction of the answer's claims entailed by the retrieved context. This metric does not see the image, so a correct visual observation that is absent from the retrieved text counts as unsupported.
 - **Inference latency:** end-to-end seconds per diagnostic cycle.
 - **Rejection accuracy (RQ3):** fraction of cross-domain cases correctly refused.
 - **Repetition & significance:** each case is run **3 times** per system (non-determinism); results are reported as mean ± standard deviation. Paired A-vs-B comparisons use **McNemar's test** for binary outcomes (any-hallucination, rejection-correct) and paired **confidence intervals** for continuous metrics.
 
 ## 3.7 Judge Validation
 
-Because HR and FS are scored by an LLM judge, the judge is validated before it is trusted (`eval/judge_validation.py`). A stratified subset of **25–30** outputs is labelled independently by the researcher plus one to two annotators using the shared rubric, and by the LLM judge. Agreement is quantified with **Cohen's κ** (Fleiss' κ for three or more raters), and judge precision/recall against human labels is reported. The full benchmark proceeds only after **κ ≥ 0.60** ("substantial", Landis & Koch, 1977).
+Because HR and FS are scored by an LLM judge, the design requires the judge to be validated before its scores are trusted (`eval/judge_validation.py`). A stratified subset of **25–30** outputs is to be labelled independently by the researcher plus one to two annotators using the shared rubric, and by the LLM judge. Agreement between the judge and the agreed human labels is quantified with **Cohen's κ**, and judge precision/recall against human labels is reported. The threshold is **κ ≥ 0.60** ("substantial", Landis & Koch, 1977). The design placed this gate before the full benchmark; in practice the benchmark was run first and the gate is still open, so the hallucination results are provisional (§4.3).
 
 > **Judge independence.** Best practice is a judge from a different model family than the Actor/Critic. The executed configuration does not meet that bar: Actor, Critic and Judge are all `gemini-3.6-flash`, so the same model writes, critiques and grades each diagnosis. This was a deliberate cost decision. It makes the human-agreement gate in this section load-bearing rather than a formality — the judge is trusted only to the extent that measured κ against human annotators justifies it, and the limitation is carried into §5.4.
 
 ## 3.8 Implementation
 
-Python; orchestration via LangGraph; RAG via Chroma + `pypdf` + LangChain text splitters; evaluation via RAGAS and scikit-learn/statsmodels. All model calls route through a single swappable client (`src/llm/client.py`). The build order is gated (Figure 3): retrieval quality must be confirmed before agents are built, and judge agreement must reach κ ≥ 0.60 before the full benchmark runs.
+Python; orchestration via LangGraph; RAG via Chroma + `pypdf` + LangChain text splitters; evaluation via RAGAS and scikit-learn/statsmodels. Actor, Critic and Judge calls route through a single client (`src/llm/client.py`); embeddings and the RAGAS evaluator use their own Gemini clients. The design is gated (Figure 3): retrieval quality must be confirmed before agents are built, and judge agreement must reach κ ≥ 0.60 before results are treated as final.
 
 **Figure 3. Evaluation pipeline and quality gates.**
 ```mermaid
@@ -280,7 +291,7 @@ flowchart TD
 | Metric | Value |
 |---|---|
 | Annotators | [TBD] |
-| Cohen's / Fleiss' κ | **[TBD]** (proceed only if ≥ 0.60) |
+| Cohen's κ | **[TBD]** (proceed only if ≥ 0.60) |
 | Judge precision (hallucinated) | [TBD] |
 | Judge recall (hallucinated) | [TBD] |
 
@@ -343,7 +354,7 @@ Three observations follow from the data.
 
 **The loop was active, not inert.** The Critic requested revision in 42% of cases (126 of 300 runs went beyond a single iteration), so the null result is not an artifact of a loop that never fired. Revisions happened; they simply did not change measured quality in either direction. The McNemar discordant counts make this concrete: 30 cases where reflection produced a clean answer the baseline did not, against 34 in the opposite direction. Reflection was changing outputs — roughly symmetrically, and to no net benefit.
 
-**Faithfulness is low for both systems (0.125 and 0.120), which points at retrieval rather than reflection.** If only a small fraction of each diagnosis's claims are supported by retrieved context regardless of architecture, the binding constraint is what the retriever supplies, not how many times the generator reconsiders it. A reflection loop can only re-reason over the evidence it is given; it cannot supply evidence the retriever failed to find. This suggests the architecture was optimised at the wrong layer, and it is the most actionable finding in this study.
+**Faithfulness is low for both systems (0.125 and 0.120), and this has two possible explanations.** The first is weak retrieval: a reflection loop can re-query, but it cannot use evidence the retriever fails to find. The first query is also generic (for example, "What disease affects this tomato?") and carries no visual symptoms. The second is the metric itself: faithfulness checks claims against the retrieved text only, so correct descriptions of what the image shows can count as unsupported (§3.6). This study did not measure the two separately, so low faithfulness is a reason to examine retrieval, not proof that retrieval is the limiting factor.
 
 **The judge shares a model with the Actor and Critic**, so a bias favouring text this model family produces would be present in both arms. Because the design is paired, such a bias substantially cancels in the A−B difference — which protects the *comparison* reported here, while leaving the absolute hallucination rates less trustworthy than the difference between them.
 
@@ -373,11 +384,11 @@ The null result is not an artifact of an inactive loop. Reflection changed outpu
 
 ## 5.3 Implications
 
-The measured outcome is the second branch anticipated in the proposal: reflection yielded no gain while adding latency (cf. Huang et al., 2024, on the limits of intrinsic self-correction). Three implications follow.
+The measured outcome differs from the proposal's expectation. The proposal expected reflection to add latency while significantly reducing critical diagnostic errors; the latency cost appeared, but no reduction in hallucination was detected. This agrees with Huang et al. (2024) on the limits of intrinsic self-correction. Three implications follow.
 
 **Image-grounded self-critique alone is insufficient for modality-misalignment errors.** The Critic shares a model, a knowledge base and an input image with the Actor. It therefore has no information the Actor lacked, and re-examination at a higher temperature perturbs the answer rather than correcting it. A stronger *external* signal — a dedicated vision classifier feeding the Critic an independent label, or a retrieval step the Actor did not perform — is the architecturally coherent next step.
 
-**The binding constraint appears to be retrieval, not reasoning.** Faithfulness was low in *both* arms (0.125 and 0.120), meaning only a small fraction of claims in any diagnosis were supported by retrieved context regardless of architecture. A reflection loop can only re-reason over the evidence supplied to it. Effort spent on the generation architecture was, on this evidence, effort spent at the wrong layer.
+**Retrieval should be examined before further work on agent architecture.** Faithfulness was low in *both* arms (0.125 and 0.120), meaning only a small fraction of claims in any diagnosis were supported by retrieved context regardless of architecture. Weak retrieval is one explanation; the metric's blindness to the image is another (§4.7). Separating them requires scoring visual claims and text-based claims independently.
 
 **For deployment, the latency finding is the actionable one.** For the low-connectivity smallholder context motivating this work (§1.1), a 2.79× mean overhead with 5.6× the variance is a material cost, and it buys nothing measurable here. Worst-case latency, not mean latency, governs usability on intermittent mobile links — and the right-skewed distribution driven by the 44 cap-hitting cases is precisely the wrong shape for that setting.
 
@@ -385,13 +396,14 @@ The contribution stands as originally argued: the quantity at issue was *how muc
 
 ## 5.4 Threats to Validity
 
-- **Judge self-bias.** The strongest limitation of this study. The judge is not merely the same *family* as the Actor and Critic — it is the **same model**, `gemini-3.6-flash`, scoring text the same model produced. Self-preference bias in LLM-as-judge setups is well documented, and the direction of any resulting error is not knowable from within the experiment. Two things bound the risk: the judge is validated against independent human annotation before use (§3.7), and the A-vs-B comparison is *paired*, so a judge bias shared by both systems partially cancels in the difference. Neither eliminates it. A non-Gemini judge (e.g. GPT-4o or Claude) remains the correct fix and is the first change recommended for any replication.
+- **Judge self-bias.** The strongest limitation of this study. The judge is not merely the same *family* as the Actor and Critic — it is the **same model**, `gemini-3.6-flash`, scoring text the same model produced. Self-preference bias in LLM-as-judge setups is well documented, and the direction of any resulting error is not knowable from within the experiment. Two things are intended to bound the risk: validation against independent human annotation is planned but not yet complete (§4.3), and the A-vs-B comparison is *paired*, so a judge bias shared by both systems partially cancels in the difference. Neither eliminates it. A non-Gemini judge (e.g. GPT-4o or Claude) remains the correct fix and is the first change recommended for any replication.
 - **Knowledge-base provenance.** The corpus is US extension-service material rather than the FAO handbooks named in the proposal (§3.2). Guidance is therefore calibrated to North American growing conditions, and generality to other agro-climatic regions is untested.
 - **Dataset realism.** PlantVillage's uniform backgrounds may inflate accuracy relative to field conditions.
 - **Non-determinism.** Mitigated by three runs per case and reported variance, but not eliminated.
 - **Latency measurement.** Taken in a development environment; not a device-level mobile benchmark. Runs executed with four concurrent workers, which may inflate absolute per-call latency; the A-vs-B comparison is unaffected because both systems ran under identical conditions.
 - **RQ3 ceiling effect.** Both systems scored 100% on cross-domain rejection, so the comparison has no discriminative power (§4.6). The cross-domain set — an off-crop image paired with a mismatched query — proved trivially detectable by a single-pass system. RQ3 is therefore unanswered rather than answered negatively, and a harder rejection set is required to test it.
-- **Statistical power.** With 300 paired observations, the 95% CI on the hallucination difference spans roughly ±3.5 percentage points. Effects smaller than that would not be detected; the result should be read as "no effect of practical size" rather than "exactly zero effect".
+- **Statistical power.** With 300 paired observations, the 95% CI on the hallucination difference spans roughly ±3.5 percentage points. Effects smaller than that would not be detected; the result should be read as "no effect detected at this resolution" rather than "exactly zero effect".
+- **Repeated runs treated as independent.** The 300 pairs are three runs of each of 100 cases, and runs of the same case are likely to be correlated. Treating them as independent can make the confidence intervals too narrow. Averaging per case, or resampling by case, would address this.
 - **Single model family.** All findings are measured on `gemini-3.6-flash`. Whether a more capable Actor, or a Critic from a different family, would change the outcome is untested and is the most important open question left by this study.
 
 ## 5.5 Future Work
@@ -400,7 +412,7 @@ The contribution stands as originally argued: the quantity at issue was *how muc
 - **On-device small models:** evaluate compact models to cut latency and remove the connectivity dependency.
 - **Safety guardrails:** deterministic checks before any chemical-application recommendation.
 - **Independent judge:** re-run the evaluation with a non-Gemini judge (e.g. GPT-4o or Claude) to remove the shared-model bias identified in §5.4. This is the single highest-value change for any replication.
-- **Strengthen the retrieval layer:** faithfulness below 0.13 in both arms indicates the retriever, not the generator, is the limiting factor. Re-ranking, larger top-k, or hybrid keyword–dense retrieval should be evaluated before any further work on agent architecture.
+- **Strengthen the retrieval layer:** faithfulness below 0.13 in both arms may reflect weak retrieval, although the metric also penalises correct visual claims (§4.7). Symptom-based queries, re-ranking, larger top-k, or hybrid keyword–dense retrieval should be evaluated before any further work on agent architecture.
 - **A harder cross-domain set:** closely-related species, or in-crop diseases deliberately absent from the knowledge base, to give RQ3 the discriminative headroom the current set lacks.
 - **External-signal Critic:** supply the Critic with an independent visual classification rather than the same image the Actor already saw, testing whether self-correction failure is attributable to the absence of new information.
 - **Federated learning:** privacy-preserving, on-farm adaptation.
@@ -412,6 +424,8 @@ The contribution stands as originally argued: the quantity at issue was *how muc
 Dongre, V., Gui, C., Garg, S., Nayyeri, H., Tur, G., Hakkani-Tür, D., & Adve, V. S. (2025). *MIRAGE: A Benchmark for Multimodal Information-Seeking and Reasoning in Agricultural Expert-Guided Conversations*. NeurIPS 2025. arXiv:2506.20100.
 
 Es, S., James, J., Espinosa-Anke, L., & Schockaert, S. (2023). *RAGAS: Automated Evaluation of Retrieval Augmented Generation*. arXiv:2309.15217.
+
+Gauba, A., Pi, I., Man, Y., Pang, Z., Adve, V. S., & Wang, Y.-X. (2025). *AgMMU: A Comprehensive Agricultural Multimodal Understanding Benchmark*. arXiv:2504.10568.
 
 Huang, J., Chen, X., Mishra, S., Zheng, H. S., Yu, A. W., Song, X., & Zhou, D. (2024). *Large Language Models Cannot Self-Correct Reasoning Yet*. ICLR 2024. arXiv:2310.01798.
 
@@ -429,12 +443,14 @@ Mohanty, S. P., Hughes, D. P., & Salathé, M. (2016). Using deep learning for im
 
 Shinn, N., Cassano, F., Berman, A., Gopinath, A., Narasimhan, K., & Yao, S. (2023). *Reflexion: Language Agents with Verbal Reinforcement Learning*. NeurIPS 2023. arXiv:2303.11366.
 
-Srinivasu, P. N., Pavate, A., JayaLakshmi, G., Shafi, J., Choi, J., & Ijaz, M. F. (2026). *Agentic AI for smart and sustainable precision agriculture*. Frontiers in Plant Science. https://doi.org/10.3389/fpls.2025.1706428
+Srinivasu, P. N., Pavate, A., JayaLakshmi, G., Shafi, J., Choi, J., & Ijaz, M. F. (2026). *Agentic AI for smart and sustainable precision agriculture*. Frontiers in Plant Science, 16, 1706428. https://doi.org/10.3389/fpls.2025.1706428
 
 Wu, W., Wang, H., Li, B., Huang, P., Zhao, X., & Liang, L. (2025). *MultiRAG: A Knowledge-guided Framework for Mitigating Hallucination in Multi-source Retrieval Augmented Generation*. 2025 IEEE 41st International Conference on Data Engineering (ICDE), 3070–3083. arXiv:2508.03553.
 
 ### Datasets
 
+PlantVillage images used in this study: `DScomp380/plant_village`. Hugging Face. https://huggingface.co/datasets/DScomp380/plant_village
+
 PlantVillage Dataset. Kaggle. https://www.kaggle.com/datasets/abdallahalidev/plantvillage-dataset
 
-Tomato Leaf Disease Dataset (2025). Mendeley Data. https://data.mendeley.com/datasets/zfv4jj7855/1
+Solapure, V., SmartAgroTech DY, & Jawale, A. (2024). *Tomato Leaf Disease Dataset*. Mendeley Data, V1. https://doi.org/10.17632/zfv4jj7855.1 (named in the proposal; not used in this study)
