@@ -5,12 +5,15 @@ description: Run the paid evaluation pipeline safely. Use before running ingest,
 
 # Run an experiment
 
+For a Claude model, add `--model claude-opus-5-6` to `check`, `pilot`, `benchmark` and `plots`,
+and read `docs/plans/second-model.md` first. Its pilot reports plan use in place of a cost.
+
 Each step is a gate: continue only when its condition holds.
 
 1. **Back up.** Copy any existing files in `eval/results/` to a dated folder outside the
    repository. Done when every file there has a copy.
 2. **Decide: resume or fresh.** Same models, prompts, data and settings as the existing
-   `benchmark_raw.csv`: leave it and the run resumes. Anything changed: move it aside.
+   results file (`benchmark_raw.csv`, or `benchmark_raw__<model>.csv`): leave it and the run resumes. Anything changed: move it aside.
 3. **Free checks.** `make verify` passes.
 4. **Inputs.** `python cli.py check` prints READY. It names what is missing:
    `fetch-images`, `fetch-kb` (both free downloads) or `ingest` (paid).
@@ -19,11 +22,11 @@ Each step is a gate: continue only when its condition holds.
    about those diseases.
 6. **Judge.** κ ≥ 0.60, following `docs/plans/judge-validation.md`. If the user chooses to
    proceed without it, label the results provisional.
-7. **Cost.** `python cli.py pilot`. If the projected cost is $0, the model has no entry in
+7. **Cost.** `python cli.py pilot`. If the projected cost is None, the model has no entry in
    `_PRICES` in `eval/pilot.py`: add its current published rate and recalculate. RAGAS
    tokens are never counted, so treat the figure as a lower bound. Show the user the
    projection and get approval for the full run.
-8. **Run.** `python cli.py benchmark --workers 4`. Done when 600 rows exist and no
+8. **Run.** `python cli.py benchmark --workers 4`. Done when no PARTIAL warning is printed (600 rows for 3 runs) and no
    `UNIT FAILED` lines remain; rerun the same command to fill gaps.
 9. **Record.** Back up the new results, run `python cli.py plots`, then update
    `docs/report/thesis.md` and `PROGRESS.md` with the date, models and any failures.

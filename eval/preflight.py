@@ -9,11 +9,14 @@ Exit code 0 = ready; 1 = something is missing.
 """
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 
 import pandas as pd
 
 from config.config import cfg
+from src.llm.claude_code import is_claude
 
 OK, WARN, FAIL = "[ OK ]", "[WARN]", "[FAIL]"
 
@@ -23,6 +26,22 @@ def _check_api_key() -> bool:
         print(f"{OK} GEMINI_API_KEY is set.")
         return True
     print(f"{FAIL} GEMINI_API_KEY not set — copy .env.example to .env and fill it in.")
+    return False
+
+
+def _check_claude_login() -> bool:
+    """Only for claude-* models. Reads the login state; sends nothing to the model."""
+    if not (is_claude(cfg.actor_model) or is_claude(cfg.critic_model)):
+        return True
+    try:
+        done = subprocess.run(["claude", "auth", "status"], capture_output=True, text=True, timeout=30)
+        status = json.loads(done.stdout)
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        status = {}
+    if status.get("loggedIn") and status.get("subscriptionType"):
+        print(f"{OK} Claude Code is signed in ({status['subscriptionType']} plan) for {cfg.actor_model}.")
+        return True
+    print(f"{FAIL} Claude Code has no subscription login — run `claude auth login`.")
     return False
 
 
@@ -93,6 +112,7 @@ def main() -> None:
     print("=== Preflight: is the project ready for a real benchmark run? ===\n")
     checks = [
         _check_api_key(),
+        _check_claude_login(),
         _check_kb(),
         _check_index(),
         _check_images_and_ground_truth(),
