@@ -1,0 +1,70 @@
+# Progress
+
+**Updated:** 2026-12-30 · **Stage:** benchmark done, judge validation open
+
+The full benchmark ran on 2026-09-20 and found no measurable accuracy gain from reflection,
+at higher latency ([thesis, Chapter 4](docs/report/thesis.md)). Hallucination results are
+provisional until the judge gate passes.
+
+## Checklist
+
+### Done
+
+- [x] Both systems, retrieval and demo built
+- [x] 100-case benchmark set curated
+- [x] Full benchmark run: 600 diagnoses (as reported in the thesis)
+- [x] Thesis written, wording corrected, references checked
+- [x] Proposal and thesis available as Markdown and PDF
+- [x] Agent instructions, docs and `make verify` set up
+
+### 1. Must do before submitting
+
+- [ ] **Find `benchmark_raw.csv`** from the 2026-09-20 run and back it up. A search of this
+  Mac on 2026-12-30 did not find it; try the computer that ran it, Trash, cloud storage and
+  backups. If it is lost, the
+  options are a paid rerun or stating in the thesis that raw data is unavailable
+- [ ] **Validate the judge** ([plan](docs/plans/judge-validation.md))
+  - [x] Images (100) and PDFs (11) in place; the PDFs give 152 chunks, as in thesis §4.2
+  - [ ] Add the API key to `.env` and install the requirements
+  - [ ] Give annotators the retrieved context and true label, which the template lacks
+  - [ ] Build the index: `python cli.py ingest` (paid)
+  - [ ] Generate the claims to label (paid)
+  - [ ] One or two people label them
+  - [ ] Run `validate-judge`; κ ≥ 0.60
+  - [ ] Fill in the `[TBD]` values in thesis §4.3
+- [ ] Settle the bootstrap sample count in §4.4: thesis says 5,000, code uses 10,000
+- [ ] Recalculate intervals per case, and count unreadable judge replies (needs `benchmark_raw.csv`)
+- [ ] Add the supervisor's name to the Acknowledgment
+- [ ] Add a reference for the FAO "20–40%" yield-loss figure in §1.2
+- [ ] Compare the thesis with the university's format rules (cover, page numbers, contents, length)
+- [ ] Reread §4.7 and §5.3, which were reworded, and confirm the argument is yours
+- [ ] Update the abstract and the "provisional" notes once the judge result is known
+- [ ] Run `make report`, read the PDF once in full, and submit
+
+### 2. Should do
+
+- [ ] Review and merge the documentation pull request
+- [ ] Add result charts to Chapter 4 with `make plots` (needs `benchmark_raw.csv`)
+- [ ] Add the `gemini-3.6-flash` price to `eval/pilot.py`; `pilot` currently projects $0
+- [ ] Prepare the defense: slides and a tested demo
+
+### 3. Optional improvements
+
+New experiments, such as an independent judge or better retrieval, are in the
+[roadmap](docs/plans/roadmap.md). The thesis can be submitted without them.
+
+## Log
+
+Newest first, one line per change of state.
+
+- **2026-12-30** Restored the 100 test images and 11 PDFs for judge validation.
+- **2026-12-30** Replaced the milestones with a full checklist; searched this Mac for `benchmark_raw.csv` without success.
+- **2026-12-30** Checked the thesis references and corrected the list.
+- **2026-12-30** Corrected thesis wording and recorded all changes from the proposal; no results changed.
+- **2026-12-30** Added the original proposal (PDF and Markdown) and a PDF build of the thesis.
+- **2026-12-30** Added agent instructions, docs structure and `make verify`; fixed the smoke
+  test, which had stopped matching the code; moved `REPORT.md` to `docs/report/thesis.md`.
+- **2026-09-20** Ran the full benchmark on `gemini-3.6-flash`; wrote Chapters 4 and 5.
+- **2026-09-20** Curated the 100 cases, replaced 3 dead PDF sources, fixed RAGAS scoring.
+- **2026-07-20** Restructured the project and added datasets.
+- **2026-06-15** Created the project, with Gemini embeddings, RAGAS and Docker.

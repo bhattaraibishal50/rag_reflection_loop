@@ -1,8 +1,8 @@
 """Thin, swappable wrapper around Gemini via LangChain.
 
-All model calls go through LangChain's ChatGoogleGenerativeAI, so swapping models
-(or even providers) happens in one place — important for the cross-model judge in
-proposal §4.5, and consistent with the RAGAS evaluator (which is also LangChain).
+Actor, Critic and Judge calls all go through LangChain's ChatGoogleGenerativeAI here.
+Changing the Gemini model is a config change. Changing provider means editing this file
+plus eval/metrics.py (RAGAS builds its own evaluator) and src/llm/embeddings.py.
 """
 from __future__ import annotations
 

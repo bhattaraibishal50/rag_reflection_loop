@@ -32,7 +32,7 @@ def _test_system_a() -> None:
         def generate(self, *a, **k):
             return "Diagnosis: Early Blight\nConfidence: high"
 
-    baseline.Retriever = lambda: _FakeRetriever()   # patch class used inside diagnose()
+    baseline.get_retriever = lambda: _FakeRetriever()   # patch the lookup used in diagnose()
     baseline.LLMClient = _FakeLLM
 
     res = baseline.diagnose("fake.jpg", "What disease?")
@@ -47,7 +47,7 @@ def _test_system_b_loops() -> None:
     from src.systems.reflection import actor, critic, graph
 
     # Actor: canned draft + fake retrieval (bypass Chroma).
-    actor._retriever = _FakeRetriever()
+    actor._get_retriever = lambda: _FakeRetriever()
     actor._actor.generate = lambda *a, **k: "Diagnosis: Early Blight\nObserved: concentric rings"
 
     # Critic: flag a discrepancy the first time, then pass — exercises exactly one refine loop.
@@ -74,7 +74,7 @@ def _test_system_b_respects_cap() -> None:
     from src.systems.reflection import actor, critic, graph
     from config.config import cfg
 
-    actor._retriever = _FakeRetriever()
+    actor._get_retriever = lambda: _FakeRetriever()
     actor._actor.generate = lambda *a, **k: "Diagnosis: Early Blight"
     # Critic ALWAYS finds a discrepancy → loop must stop at the cap, not run forever.
     critic._critic.generate = lambda *a, **k: (

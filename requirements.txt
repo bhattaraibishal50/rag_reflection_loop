@@ -23,10 +23,13 @@ pypdf>=4.0.0                  # PDF text extraction
 # --- Evaluation ---
 ragas>=0.2.0,<0.3            # faithfulness / context precision (uses the LangChain Gemini LLM above)
 scikit-learn>=1.5.0          # Cohen's kappa, precision/recall
-statsmodels>=0.14.0          # Fleiss' kappa (3+ raters); McNemar's paired A-vs-B test
+statsmodels>=0.14.0          # McNemar's paired A-vs-B test
 numpy>=1.26.0                # bootstrap confidence intervals in run_benchmark
 pandas>=2.2.0
 matplotlib>=3.9.0
+
+# --- Report PDF (docs/build_report.py) ---
+markdown-it-py>=3.0.0         # thesis.md -> HTML; Chrome prints it to PDF
 
 # --- Demo / serving ---
 fastapi>=0.115.0

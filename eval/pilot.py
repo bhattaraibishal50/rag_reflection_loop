@@ -1,7 +1,7 @@
 """COST GATE: run a small stratified pilot and project full-run cost/time/tokens.
 
-A full benchmark is 100 cases x 2 systems x cfg.runs_per_case(3) = 600 Actor calls on
-gemini-2.5-pro, plus a Critic call per reflection iteration, plus a Judge call and a
+A full benchmark is 100 cases x 2 systems x cfg.runs_per_case(3) = 600 diagnoses
+on cfg.actor_model, plus a Critic call and any Actor revision per loop, plus a Judge call and a
 RAGAS faithfulness call per output. That is not something to discover the price of
 halfway through. This script runs the SAME code path as eval/run_benchmark.py on a
 handful of cases with runs_per_case=1, measures real latency / tokens / 429s, and
@@ -28,6 +28,8 @@ from src.systems.reflection import graph as system_b
 
 # Published Gemini Developer API paid-tier rates, USD per 1M tokens.
 # Recorded 2026-09-20 — VERIFY before quoting in the thesis, pricing changes.
+# WARNING: the current default, gemini-3.6-flash, has no entry here. _cost() skips
+# unpriced models, so its projected cost prints as $0. Add its rate before relying on it.
 # gemini-2.5-pro input is tiered: $1.25 <=200k prompt, $2.50 above.
 _PRICES = {
     "gemini-2.5-pro":   {"in": 1.25, "out": 10.00},

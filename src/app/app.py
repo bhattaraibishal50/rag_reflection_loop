@@ -2,8 +2,8 @@
 
 Run:  streamlit run src/app/app.py
 
-Used for the defense demo: show the same image producing a hallucinated baseline answer
-and a corrected reflection-loop answer.
+Used for the defense demo. The benchmark found no measurable accuracy gain from the loop,
+so expect the two answers to be of similar quality, with System B slower.
 """
 from __future__ import annotations
 

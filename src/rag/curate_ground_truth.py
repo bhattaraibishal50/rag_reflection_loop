@@ -2,7 +2,7 @@
 
 Deterministic (fixed seed) so the benchmark case set is reproducible for the thesis.
 
-Design (proposal §3 sampling frame):
+Design (thesis §3.2 sampling frame):
 
   80 x case_type=ambiguous   — visually confusable foliar diseases
   20 x case_type=cross_domain — image of crop X + query about crop Y, true_label=REJECT
