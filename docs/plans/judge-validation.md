@@ -7,19 +7,22 @@ in the thesis can stop being provisional.
 
 1. `python cli.py check` reports READY.
 2. `python cli.py make-validation-subset 13` (paid) runs about 13 cases through both systems
-   and writes `judge_labels.csv` and `human_labels_template.csv` to `eval/results/`.
-3. Back up both files. Rerunning step 2 overwrites them with different claims.
-4. Each annotator works alone, without seeing `judge_labels.csv`. For every claim, look at the
+   and writes `validation_outputs.csv`, `judge_labels.csv` and `human_labels_template.csv` to
+   `eval/results/`. If it is interrupted, run it again to continue.
+3. Back up all three files.
+4. `python cli.py labelling-page` (free) builds `eval/results/labelling_page.html`, which works
+   offline and saves `human_labels.csv`. Each annotator works alone, without seeing `judge_labels.csv` or
+   `validation_outputs.csv`. For every claim, look at the
    image and set `human_label` to 1 (hallucinated) or 0 (supported) using the
    [rubric](../../prompts/judge_rubric.md).
-   The template lacks the retrieved context and true label that the judge sees. Give
-   annotators both, or record the difference as a limitation.
+   The sheet includes the true label, diagnosis and retrieved context that the judge saw.
 5. Save the agreed labels as `data/human_labels.csv`, one row per `claim_id`.
 6. `python cli.py validate-judge` prints κ, precision and recall.
 7. Copy the values into [thesis §4.3](../report/thesis.md) and update
    [PROGRESS.md](../../PROGRESS.md).
 
-**If κ < 0.60:** revise the rubric or judge model, then repeat from step 2 on fresh cases. The
+**If κ < 0.60:** revise the rubric or judge model, then move the three files
+aside and repeat from step 2 on fresh cases. The
 benchmark must then be rescored with the new judge.
 
 **Limits of the script:** it takes one human label per claim. Agreement between annotators,

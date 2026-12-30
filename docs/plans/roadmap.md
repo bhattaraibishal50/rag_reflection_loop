@@ -4,7 +4,7 @@ Priority order. Tick items in [PROGRESS.md](../../PROGRESS.md), not here.
 
 ## 1. Needed for the thesis
 
-1. **Recover `benchmark_raw.csv`** from the machine that ran the 2026-09-20 benchmark and
+1. **Copy `benchmark_raw.csv`** from the author's other computer (after 2027-01-03) and
    back it up. Without it, the reported numbers cannot be rechecked.
 2. **Pass the judge gate:** follow [judge-validation.md](judge-validation.md).
 3. **Settle the [open issues](../report/open-issues.md)** in the report.
